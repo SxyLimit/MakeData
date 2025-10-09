@@ -7,12 +7,62 @@ const int INF=1000000000;
 const LL INFL=1000000000000000000LL;
 namespace MD
 {
-	ULL seed=233;
-	inline void Srand(const ULL a=std::chrono::high_resolution_clock::now().time_since_epoch().count())
-	{
-		seed=a;
-		seed^=seed<<13;
-		seed^=seed>>7;
+        ULL seed=233;
+        namespace detail
+        {
+                struct DiagnosticInfo
+                {
+                        std::string label;
+                        std::string value;
+                };
+                template<typename T>
+                inline std::string ToString(const T &value)
+                {
+                        std::ostringstream oss;
+                        oss<<value;
+                        return oss.str();
+                }
+                template<>
+                inline std::string ToString<bool>(const bool &value)
+                {
+                        return value?"true":"false";
+                }
+                inline DiagnosticInfo Field(std::string label,const std::string &value)
+                {
+                        return {std::move(label),value};
+                }
+                inline DiagnosticInfo Field(std::string label,const char *value)
+                {
+                        return {std::move(label),value};
+                }
+                template<typename T>
+                inline DiagnosticInfo Field(std::string label,const T &value)
+                {
+                        return {std::move(label),ToString(value)};
+                }
+                [[noreturn]] inline void ReportFatal(const char *func,const std::string &message,const std::initializer_list<DiagnosticInfo> &diagnostics={})
+                {
+                        std::cerr<<"[makedata] "<<func<<" error: "<<message<<std::endl;
+                        for(const auto &info:diagnostics)
+                        {
+                                std::cerr<<"    "<<info.label<<": "<<info.value<<std::endl;
+                        }
+                        std::exit(EXIT_FAILURE);
+                }
+                inline void LogError(const char *func,const std::string &message,const std::initializer_list<DiagnosticInfo> &diagnostics={})
+                {
+                        std::cerr<<"[makedata] "<<func<<" warning: "<<message<<std::endl;
+                        for(const auto &info:diagnostics)
+                        {
+                                std::cerr<<"    "<<info.label<<": "<<info.value<<std::endl;
+                        }
+                }
+        }
+        inline void Srand(const ULL a=std::chrono::high_resolution_clock::now().time_since_epoch().count())
+        {
+                seed=a;
+                seed^=seed<<13;
+                seed^=seed>>7;
 		seed^=seed<<17;
 	}
 	class ToDo
@@ -47,15 +97,14 @@ namespace MD
 	}
 	
 	template<typename T>
-	inline T Random(const T f,const T e)
-	{
-		if(e<f)
-		{
-			std::cerr<<"Random Error "<<f<<" > "<<e<<std::endl;
-			exit(0);
-		}
-		return f+Random()%(e-f+1);
-	}
+        inline T Random(const T f,const T e)
+        {
+                if(e<f)
+                {
+                        detail::ReportFatal(__func__,"invalid random range",{detail::Field("lower_bound",f),detail::Field("upper_bound",e)});
+                }
+                return f+Random()%(e-f+1);
+        }
 	template<typename T>
 	inline T Random(const T a)
 	{
@@ -314,17 +363,27 @@ namespace IO
 	{
 		x.number=ReadUKInt<ULL>(x.hex);
 	}
-	inline void ReadT(char *s)
-	{
-		int len(0);
-		for(;!CanSee(read_ch)&&(~read_ch);read_ch=GetChar());
-		for(;CanSee(read_ch)&&(~read_ch);read_ch=GetChar())
-		{
-			s[len++]=read_ch;
-		}
-		s[len]=0;
-		read_ch=10;
-	}
+        inline void ReadT(char *s)
+        {
+                int len(0);
+                for(;!CanSee(read_ch)&&(~read_ch);read_ch=GetChar());
+                for(;CanSee(read_ch)&&(~read_ch);read_ch=GetChar())
+                {
+                        s[len++]=read_ch;
+                }
+                s[len]=0;
+                read_ch=10;
+        }
+        inline void ReadT(std::string &s)
+        {
+                s.clear();
+                for(;!CanSee(read_ch)&&(~read_ch);read_ch=GetChar());
+                for(;CanSee(read_ch)&&(~read_ch);read_ch=GetChar())
+                {
+                        s.push_back(read_ch);
+                }
+                read_ch=10;
+        }
 	template<class T>
 	inline void Read(T &t)
 	{
@@ -450,10 +509,17 @@ namespace IO
 			PutChar(*s++);
 		}
 	}
-	inline void WriteT(const char x)
-	{
-		PutChar(x);
-	}
+        inline void WriteT(const char x)
+        {
+                PutChar(x);
+        }
+        inline void WriteT(const std::string &s)
+        {
+                for(const char ch:s)
+                {
+                        PutChar(ch);
+                }
+        }
 	inline void WriteT(const Number<int> x)
 	{
 		WriteKInt(x.number,x.hex,x.len);
@@ -636,12 +702,12 @@ public:
 		{
 			for(auto to:out_point[i])
 			{
-				auto e=std::make_pair(i,to);
-				if(edge.find(e)!=edge.end())
-				{
-					std::cerr<<e.first<<" "<<e.second<<" Same Edge"<<std::endl;
-					return 1;
-				}
+                                auto e=std::make_pair(i,to);
+                                if(edge.find(e)!=edge.end())
+                                {
+                                        MD::detail::LogError("Graph::IsSameEdge","duplicate edge detected",{MD::detail::Field("from",e.first),MD::detail::Field("to",e.second)});
+                                        return 1;
+                                }
 				edge.insert(e);
 			}
 		}
@@ -843,11 +909,10 @@ public:
 			r=a.Size();
 		}
 		long long edge_num=1ll*nown*(r-l+1);
-		if(edge_num<add_edge)
-		{
-			std::cerr<<"Graph.Merge Error "<<edge_num<<" < "<<add_edge<<std::endl;
-			exit(0);
-		}
+                if(edge_num<add_edge)
+                {
+                        MD::detail::ReportFatal("Graph::Merge","insufficient bridge edges available",{MD::detail::Field("available_edges",edge_num),MD::detail::Field("requested_edges",add_edge),MD::detail::Field("left_bound",l),MD::detail::Field("right_bound",r)});
+                }
 		if(add_edge>edge_num/2)
 		{
 			std::vector<std::pair<int,int>>edge;
@@ -1090,24 +1155,21 @@ namespace MD
 		if(n<15)
 		{
 			g=MakeSimpleTree(n/2,Random(0,TREE_KIND),link);
-			if(g.IsSameEdge())
-			{
-				std::cerr<<"MixTree Error Same Edge"<<std::endl;
-				g.ErrorWrite();
-				exit(0);
-			}
+                        if(g.IsSameEdge())
+                        {
+                                g.ErrorWrite();
+                                MD::detail::ReportFatal(__func__,"duplicate edges generated in initial tree",{MD::detail::Field("stage","initial"),MD::detail::Field("nodes",n)});
+                        }
 			Graph g1=MakeSimpleTree(n-n/2,Random(0,TREE_KIND),link);
-			if(g1.IsSameEdge())
-			{
-				std::cerr<<"MixTree Error Same Edge 2"<<std::endl;
-				exit(0);
-			}
+                        if(g1.IsSameEdge())
+                        {
+                                MD::detail::ReportFatal(__func__,"duplicate edges generated in secondary tree",{MD::detail::Field("stage","secondary"),MD::detail::Field("nodes",n)});
+                        }
 			g.Merge(g1,1,1,1);
-			if(g.IsSameEdge())
-			{
-				std::cerr<<"MixTree Error Same Edge 3"<<std::endl;
-				exit(0);
-			}
+                        if(g.IsSameEdge())
+                        {
+                                MD::detail::ReportFatal(__func__,"duplicate edges detected after merge",{MD::detail::Field("stage","merge"),MD::detail::Field("nodes",n)});
+                        }
 			return g;
 		}
 		int n1=n/Max(div,3)+Random(-5,5);
@@ -1158,11 +1220,10 @@ namespace MD
 			}
 		}
 		edge_num-=g.Edge();
-		if(add_edge>edge_num)
-		{
-			std::cerr<<"GraphAddEdge Error "<<add_edge<<" > "<<edge_num<<std::endl;
-			exit(0);
-		}
+                if(add_edge>edge_num)
+                {
+                        MD::detail::ReportFatal(__func__,"cannot add more edges than available",{MD::detail::Field("requested_edges",add_edge),MD::detail::Field("available_edges",edge_num),MD::detail::Field("nodes",g.Size()),MD::detail::Field("directed",!g.link)});
+                }
 		if(add_edge+g.Edge()>edge_num/2)
 		{
 			std::vector<std::pair<int,int>>edge;
@@ -1210,22 +1271,21 @@ namespace MD
 	inline Graph MakeSimpleGraph(const int n,const int m,const int kind,const int link=1)
 	{
 		Graph g(n,link);
-		if(m<n-1)
-		{
-			std::cerr<<"MakeSimpleGraph Error"<<" "<<m<<" < "<<n-1<<std::endl;
-			exit(0);
-		}
+                if(m<n-1)
+                {
+                        MD::detail::ReportFatal(__func__,"edge count is too small to keep graph connected",{MD::detail::Field("nodes",n),MD::detail::Field("requested_edges",m),MD::detail::Field("minimum_required",n-1)});
+                }
 		if(kind==0)
 		{
 			return GraphAddEdge(MixTree(n,link),m-(n-1));
 		}
 		if(kind==1)
 		{
-			if(m<n)
-			{
-				std::cerr<<"MakeSimpleGraph Kind 1 Error"<<" "<<m<<" < "<<n<<std::endl;
-				return g;
-			}
+                        if(m<n)
+                        {
+                                MD::detail::LogError("MakeSimpleGraph(kind=1)","edge count is too small to form a cycle",{MD::detail::Field("nodes",n),MD::detail::Field("requested_edges",m),MD::detail::Field("minimum_required",n)});
+                                return g;
+                        }
 			for(int i=2;i<=n;++i)
 			{
 				g.AddEdge(i-1,i);
@@ -1248,19 +1308,17 @@ namespace MD
 	inline Graph MixGraphConnect(const int n,const int m,const int link=1,const int div=4)
 	{
 		Graph g(n,link);
-		if(m<n-1)
-		{
-			std::cerr<<"MixGraphConnect Error"<<" "<<m<<" < "<<n-1<<std::endl;
-			exit(0);
-		}
+                if(m<n-1)
+                {
+                        MD::detail::ReportFatal(__func__,"edge count is too small to maintain connectivity",{MD::detail::Field("nodes",n),MD::detail::Field("requested_edges",m),MD::detail::Field("minimum_required",n-1)});
+                }
 		if(n<15||m<n+50)
 		{
 			g=MixTree(n,link);
-			if(g.IsSameEdge())
-			{
-				std::cerr<<"MixGraphConnect Error Same Edge"<<std::endl;
-				exit(0);
-			}
+                        if(g.IsSameEdge())
+                        {
+                                MD::detail::ReportFatal(__func__,"duplicate edges detected while constructing dense graph",{MD::detail::Field("nodes",n),MD::detail::Field("edges",m)});
+                        }
 			return GraphAddEdge(g,m-(n-1));
 		}
 		int n1=n/Max(div,4)+Random(-5,5);
@@ -1395,8 +1453,90 @@ namespace MD
 		}
 		return g;
 	}
-	// inline Graph MakeDAG(const int n,const int m)
-	// {
-
-	// }
+        inline Graph MakeDAG(const int n,const int m)
+        {
+                if(n<0)
+                {
+                        detail::ReportFatal(__func__,"number of nodes must be non-negative",{detail::Field("nodes",n)});
+                }
+                Graph g(n,0);
+                if(n<=1)
+                {
+                        if(m)
+                        {
+                                detail::ReportFatal(__func__,"cannot create edges when the DAG has fewer than two nodes",{detail::Field("nodes",n),detail::Field("requested_edges",m)});
+                        }
+                        return g;
+                }
+                long long max_edge=1ll*n*(n-1)/2;
+                if(m>max_edge||m<0)
+                {
+                        detail::ReportFatal(__func__,"requested edge count is outside the valid range",{detail::Field("nodes",n),detail::Field("requested_edges",m),detail::Field("valid_min",0),detail::Field("valid_max",max_edge)});
+                }
+                if(m==0)
+                {
+                        return g;
+                }
+                auto Encode=[&](int u,int v)->long long
+                {
+                        return 1ll*u*(n+1)+v;
+                };
+                std::unordered_set<long long>used;
+                int added=0;
+                for(int i=2;i<=n&&added<m;++i)
+                {
+                        int fa=Random(1,i-1);
+                        long long key=Encode(fa,i);
+                        if(used.insert(key).second)
+                        {
+                                g.AddEdge(fa,i);
+                                ++added;
+                        }
+                }
+                long long need=m-added;
+                if(need<=0)
+                {
+                        return g;
+                }
+                if(need>max_edge/2)
+                {
+                        std::vector<std::pair<int,int>>edge_pool;
+                        edge_pool.reserve(static_cast<size_t>(max_edge-used.size()));
+                        for(int u=1;u<=n;++u)
+                        {
+                                for(int v=u+1;v<=n;++v)
+                                {
+                                        if(used.find(Encode(u,v))==used.end())
+                                        {
+                                                edge_pool.push_back(std::make_pair(u,v));
+                                        }
+                                }
+                        }
+                        MD::RandomShuffle(edge_pool.begin(),edge_pool.end());
+                        if(edge_pool.size()<static_cast<size_t>(need))
+                        {
+                                detail::ReportFatal(__func__,"internal edge pool exhausted",{detail::Field("remaining_pool",edge_pool.size()),detail::Field("still_needed",need),detail::Field("nodes",n),detail::Field("requested_edges",m)});
+                        }
+                        for(long long i=0;i<need;++i)
+                        {
+                                g.AddEdge(edge_pool[i].first,edge_pool[i].second);
+                                used.insert(Encode(edge_pool[i].first,edge_pool[i].second));
+                        }
+                }
+                else
+                {
+                        while(need)
+                        {
+                                int u=Random(1,n-1);
+                                int v=Random(u+1,n);
+                                long long key=Encode(u,v);
+                                if(used.insert(key).second)
+                                {
+                                        g.AddEdge(u,v);
+                                        --need;
+                                }
+                        }
+                }
+                return g;
+        }
 }
