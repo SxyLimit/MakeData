@@ -1497,8 +1497,9 @@ namespace MD
 	}
         /*
          * DAG 生成流程详述：首先对 1..n 的节点做一次完全随机的拓扑顺序，并额外抽取一段尽可能长的骨干链，
-         * 直接按照拓扑顺序串连，保证在边数允许时一定存在长度接近 n 的长链；若 m 较小，也会尽量占满预算形成
-         * 较长路径。随后将拓扑序按 2~O(n/4) 个层级划分，确保每层至少保留一个节点，自第二层开始依次为每个
+         * 直接按照拓扑顺序串连，优先保证出现一条长度不小于 n/5 的路径；若边数预算充裕，还会在该基础上继续
+         * 向外延伸，让骨干链在可行时增长到更长（极端情况下可覆盖整张图），若 m 较小也会尽量占满预算形成
+         * 一段接近 n/5 的长链。随后将拓扑序按 2~O(n/4) 个层级划分，确保每层至少保留一个节点，自第二层开始依次为每个
          * 节点连接来自上一层或更早层的父节点，建立基本可达性；为了增加多样性，还会按层号随机追加若干额外父
          * 节点。函数使用 Encode(u,v) 建立边哈希，在所有插入阶段实时判重并统计已用边数。当剩余候选边较少时，
          * 一次性枚举所有合法边放入池子并打乱；否则在循环中切换“跨层选点”“随机拓扑位置”“临近层扩展”等策略
@@ -1577,8 +1578,18 @@ namespace MD
                         ++added;
                         return true;
                 };
-                int desired_chain_length=std::min(n,std::max(2,std::min(n,m+1)));
-                for(int i=0;i+1<desired_chain_length&&added<m;++i)
+                int approx_chain_nodes=std::max(2,std::min(n,(n+4)/5+1));
+                int max_chain_nodes=std::max(2,std::min(n,m+1));
+                int guaranteed_chain_nodes=std::min(max_chain_nodes,approx_chain_nodes);
+                int desired_chain_length=max_chain_nodes;
+                for(int i=0;i+1<guaranteed_chain_nodes&&added<m;++i)
+                {
+                        if(add_edge_if_new(i,i+1))
+                        {
+                                // 骨干链前缀保证包含不少于 ceil(n/5) 条边（若预算允许）。
+                        }
+                }
+                for(int i=std::max(1,guaranteed_chain_nodes)-1;i+1<desired_chain_length&&added<m;++i)
                 {
                         if(add_edge_if_new(i,i+1))
                         {
