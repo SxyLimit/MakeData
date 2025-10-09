@@ -1477,64 +1477,156 @@ namespace MD
                 {
                         return g;
                 }
+                std::vector<int>order(n);
+                std::iota(order.begin(),order.end(),1);
+                MD::RandomShuffle(order.begin(),order.end());
+                int min_level=2;
+                int max_level=Min(n,Max(3,n/4));
+                if(max_level<min_level)
+                {
+                        max_level=min_level;
+                }
+                int level_count=Random(min_level,max_level);
+                std::vector<int>level_sizes(level_count,1);
+                int remaining=n-level_count;
+                for(int i=0;i<remaining;++i)
+                {
+                        int idx=Random(0,level_count-1);
+                        level_sizes[idx]++;
+                }
+                std::vector<int>level_node_begin(level_count);
+                std::vector<int>level_node_end(level_count);
+                int cursor=0;
+                for(int lvl=0;lvl<level_count;++lvl)
+                {
+                        level_node_begin[lvl]=cursor;
+                        for(int j=0;j<level_sizes[lvl];++j)
+                        {
+                                ++cursor;
+                        }
+                        level_node_end[lvl]=cursor-1;
+                }
                 auto Encode=[&](int u,int v)->long long
                 {
                         return 1ll*u*(n+1)+v;
                 };
                 std::unordered_set<long long>used;
                 int added=0;
-                for(int i=2;i<=n&&added<m;++i)
+                auto add_edge_if_new=[&](int u_idx,int v_idx)->bool
                 {
-                        int fa=Random(1,i-1);
-                        long long key=Encode(fa,i);
-                        if(used.insert(key).second)
+                        int u=order[u_idx];
+                        int v=order[v_idx];
+                        long long key=Encode(u,v);
+                        if(!used.insert(key).second)
                         {
-                                g.AddEdge(fa,i);
-                                ++added;
+                                return false;
                         }
+                        g.AddEdge(u,v);
+                        ++added;
+                        return true;
+                };
+                for(int lvl=1;lvl<level_count&&added<m;++lvl)
+                {
+                        int begin_prev=level_node_begin[lvl-1];
+                        int end_prev=level_node_end[lvl-1];
+                        for(int idx=level_node_begin[lvl];idx<=level_node_end[lvl]&&added<m;++idx)
+                        {
+                                int parent_idx=Random(begin_prev,end_prev);
+                                add_edge_if_new(parent_idx,idx);
+                                int extra_parent=Random(0,Min(3,lvl));
+                                for(int t=0;t<extra_parent&&added<m;++t)
+                                {
+                                        int up_lvl=Random(0,lvl-1);
+                                        int up_begin=level_node_begin[up_lvl];
+                                        int up_end=level_node_end[up_lvl];
+                                        int candidate_idx=Random(up_begin,up_end);
+                                        add_edge_if_new(candidate_idx,idx);
+                                }
+                        }
+                }
+                if(added>m)
+                {
+                        detail::ReportFatal(__func__,"internal error: DAG builder overshot edge budget",{detail::Field("nodes",n),detail::Field("requested_edges",m),detail::Field("constructed_edges",added)});
                 }
                 long long need=m-added;
                 if(need<=0)
                 {
                         return g;
                 }
-                if(need>max_edge/2)
+                long long remaining_candidates=max_edge-static_cast<long long>(used.size());
+                if(need>remaining_candidates)
+                {
+                        detail::ReportFatal(__func__,"internal error: insufficient candidate edges remaining",{detail::Field("nodes",n),detail::Field("requested_edges",m),detail::Field("still_needed",need),detail::Field("candidates_left",remaining_candidates)});
+                }
+                if(need*2>remaining_candidates)
                 {
                         std::vector<std::pair<int,int>>edge_pool;
-                        edge_pool.reserve(static_cast<size_t>(max_edge-used.size()));
-                        for(int u=1;u<=n;++u)
+                        edge_pool.reserve(static_cast<size_t>(remaining_candidates));
+                        for(int i=0;i<n;++i)
                         {
-                                for(int v=u+1;v<=n;++v)
+                                for(int j=i+1;j<n;++j)
                                 {
-                                        if(used.find(Encode(u,v))==used.end())
+                                        int u=order[i];
+                                        int v=order[j];
+                                        long long key=Encode(u,v);
+                                        if(used.find(key)==used.end())
                                         {
-                                                edge_pool.push_back(std::make_pair(u,v));
+                                                edge_pool.emplace_back(u,v);
                                         }
                                 }
                         }
-                        MD::RandomShuffle(edge_pool.begin(),edge_pool.end());
                         if(edge_pool.size()<static_cast<size_t>(need))
                         {
                                 detail::ReportFatal(__func__,"internal edge pool exhausted",{detail::Field("remaining_pool",edge_pool.size()),detail::Field("still_needed",need),detail::Field("nodes",n),detail::Field("requested_edges",m)});
                         }
+                        MD::RandomShuffle(edge_pool.begin(),edge_pool.end());
                         for(long long i=0;i<need;++i)
                         {
-                                g.AddEdge(edge_pool[i].first,edge_pool[i].second);
-                                used.insert(Encode(edge_pool[i].first,edge_pool[i].second));
+                                const auto &e=edge_pool[i];
+                                used.insert(Encode(e.first,e.second));
+                                g.AddEdge(e.first,e.second);
                         }
+                        return g;
                 }
-                else
+                while(need>0)
                 {
-                        while(need)
+                        int strategy=Random(0,3);
+                        int u_idx=0;
+                        int v_idx=0;
+                        if(strategy==0)
                         {
-                                int u=Random(1,n-1);
-                                int v=Random(u+1,n);
-                                long long key=Encode(u,v);
-                                if(used.insert(key).second)
+                                int lvl=Random(0,level_count-2);
+                                int next_lvl=Random(lvl+1,level_count-1);
+                                u_idx=Random(level_node_begin[lvl],level_node_end[lvl]);
+                                v_idx=Random(level_node_begin[next_lvl],level_node_end[next_lvl]);
+                        }
+                        else if(strategy==1)
+                        {
+                                int v_pos=Random(1,n-1);
+                                int u_pos=Random(0,v_pos-1);
+                                u_idx=u_pos;
+                                v_idx=v_pos;
+                        }
+                        else
+                        {
+                                int lvl=Random(1,level_count-1);
+                                int prev_lvl=Random(0,lvl-1);
+                                int v_pos=Random(level_node_begin[lvl],level_node_end[lvl]);
+                                int u_pos=Random(level_node_begin[prev_lvl],level_node_end[prev_lvl]);
+                                if(u_pos>v_pos)
                                 {
-                                        g.AddEdge(u,v);
-                                        --need;
+                                        std::swap(u_pos,v_pos);
                                 }
+                                u_idx=u_pos;
+                                v_idx=v_pos;
+                        }
+                        if(u_idx>=v_idx)
+                        {
+                                continue;
+                        }
+                        if(add_edge_if_new(u_idx,v_idx))
+                        {
+                                --need;
                         }
                 }
                 return g;
