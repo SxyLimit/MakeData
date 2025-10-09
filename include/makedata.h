@@ -1054,7 +1054,15 @@ namespace MD
 		}
 	}
 	const int TREE_KIND=6;
-	inline Graph MakeSimpleTree(const int n,const int kind,const int link=1)
+        /*
+         * 树生成策略说明：
+         *  - 该函数通过 kind 参数在多种结构之间切换，包括随机父节点树、链式树、星型树、完全二叉树和分层星型树等，
+         *    以覆盖常见的树形形态；
+         *  - 对于每一种类型，都会按节点编号从小到大依次决定父节点，并调用 Graph::AddEdge 构建父子关系；
+         *  - link 标志控制图是有向还是无向，但在树结构里始终保持 n-1 条边且无重复；
+         *  - 当节点数量较少时直接特殊处理，保证生成出的结构稳定且不会触发重复边检查。
+         */
+        inline Graph MakeSimpleTree(const int n,const int kind,const int link=1)
 	{
 		Graph g(n,link);
 		if(n==1)
@@ -1145,7 +1153,14 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph MixTree(const int n,const int link=1,const int div=3)
+        /*
+         * MixTree 通过把规模拆成多个子树并反复合并来制造结构更复杂的树：
+         *  - 当 n 较小时，随机选择两棵简单树并合并，必要时继续补全剩余节点；
+         *  - 当 n 较大时，先把节点数划分为若干块，分别生成不同风格的简单树，然后依次 Merge 以形成更丰富的骨架；
+         *  - 在合并过程中持续检查重复边并在必要时抛出错误，保证最终仍是一棵合法树；
+         *  - div 参数用于控制切分的粗细程度，从而影响最终树的层次感和分支情况。
+         */
+        inline Graph MixTree(const int n,const int link=1,const int div=3)
 	{
 		Graph g(n,link);
 		if(n==1)
@@ -1199,7 +1214,14 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph GraphAddEdge(const Graph &g,int add_edge)
+        /*
+         * GraphAddEdge 用于在保持原有结构的基础上补充若干条额外的边：
+         *  - 首先统计所有已存在的边，并借助哈希表确保新增边不会重复；
+         *  - 当待添加边数较多时，预先枚举所有可用边形成池子并随机打乱，再顺序取用；
+         *  - 否则就直接随机抽取两个端点，重复尝试直到找到未使用的边；
+         *  - 在尝试过程中持续校验参数合法性，一旦请求超出可用边数则立即报错。
+         */
+        inline Graph GraphAddEdge(const Graph &g,int add_edge)
 	{
 		if(add_edge==0)
 		{
@@ -1268,7 +1290,14 @@ namespace MD
 		return res;
 	}
 	const int GRAPH_KIND=3;
-	inline Graph MakeSimpleGraph(const int n,const int m,const int kind,const int link=1)
+        /*
+         * MakeSimpleGraph 在一张保证连通的基础图上填充额外边，形成不同风格的连通图：
+         *  - kind=0 时以 MixTree 打底，再调用 GraphAddEdge 补齐 m-(n-1) 条随机边；
+         *  - kind=1 时构造一个简单环，并继续填充剩余边；
+         *  - kind=2/3 分别以链式树和星型树为骨架，然后追加随机边；
+         *  - 所有模式都会在入参非法时报告详细诊断信息，避免生成不连通或重复边的图。
+         */
+        inline Graph MakeSimpleGraph(const int n,const int m,const int kind,const int link=1)
 	{
 		Graph g(n,link);
                 if(m<n-1)
@@ -1305,7 +1334,14 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph MixGraphConnect(const int n,const int m,const int link=1,const int div=4)
+        /*
+         * MixGraphConnect 通过把节点划分成多个块并合并不同类型的连通子图，生成高度多样的稠密连通图：
+         *  - 先确保边数满足连通性的下界，如果规模较小则直接调用 MixTree 并补边；
+         *  - 对于规模较大情况，把节点拆成 3 个主要子块，每块内部生成指定风格的简单图，再通过 Merge 交织；
+         *  - 剩余节点和边则通过循环创建小图或小树继续合并，直至耗尽；
+         *  - 在整个过程中实时追踪剩余边数、重复边以及参数合法性，保证最终结果既连通又符合要求。
+         */
+        inline Graph MixGraphConnect(const int n,const int m,const int link=1,const int div=4)
 	{
 		Graph g(n,link);
                 if(m<n-1)
@@ -1380,7 +1416,14 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph MixGraph(const int n,const int m,const int link=1,int connect_num=-1)
+        /*
+         * MixGraph 面向一般的非连通图生成：
+         *  - 根据 connect_num 或随机策略决定组件数量，然后把节点和边分配到各个组件；
+         *  - 对每个组件分别决定是生成树还是补边后的连通图，再通过 Merge 串联；
+         *  - 在补边阶段调用 GraphAddEdge，必要时记录并警告可能的稀疏情况；
+         *  - 最终形成包含多个连通块的综合性图结构，覆盖广泛的密度和形态。
+         */
+        inline Graph MixGraph(const int n,const int m,const int link=1,int connect_num=-1)
 	{
 		if(connect_num==-1)
 		{
@@ -1453,6 +1496,15 @@ namespace MD
 		}
 		return g;
 	}
+        /*
+         * DAG 生成流程：
+         *  - 先对节点编号随机打乱并划分为若干层，每层至少 1 个节点，并记录层区间；
+         *  - 再按层次确保每个节点至少从前一层或更早层连接一条入边，必要时附加额外父节点；
+         *  - 维护一个哈希集合用于判重，初始阶段完成基础连边后统计已用边数；
+         *  - 若仍需补边，优先在候选空间较小时一次性枚举剩余可行边，否则通过多种策略（跨层、随机拓扑顺序、临近层）
+         *    随机挑选并尝试加入新的有向边，直至达到目标数量；
+         *  - 全流程借助诊断工具报告非法参数或内部异常，从而保证图始终保持有向无环且边数准确。
+         */
         inline Graph MakeDAG(const int n,const int m)
         {
                 if(n<0)
