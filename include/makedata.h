@@ -7,12 +7,62 @@ const int INF=1000000000;
 const LL INFL=1000000000000000000LL;
 namespace MD
 {
-	ULL seed=233;
-	inline void Srand(const ULL a=std::chrono::high_resolution_clock::now().time_since_epoch().count())
-	{
-		seed=a;
-		seed^=seed<<13;
-		seed^=seed>>7;
+        ULL seed=233;
+        namespace detail
+        {
+                struct DiagnosticInfo
+                {
+                        std::string label;
+                        std::string value;
+                };
+                template<typename T>
+                inline std::string ToString(const T &value)
+                {
+                        std::ostringstream oss;
+                        oss<<value;
+                        return oss.str();
+                }
+                template<>
+                inline std::string ToString<bool>(const bool &value)
+                {
+                        return value?"true":"false";
+                }
+                inline DiagnosticInfo Field(std::string label,const std::string &value)
+                {
+                        return {std::move(label),value};
+                }
+                inline DiagnosticInfo Field(std::string label,const char *value)
+                {
+                        return {std::move(label),value};
+                }
+                template<typename T>
+                inline DiagnosticInfo Field(std::string label,const T &value)
+                {
+                        return {std::move(label),ToString(value)};
+                }
+                [[noreturn]] inline void ReportFatal(const char *func,const std::string &message,const std::initializer_list<DiagnosticInfo> &diagnostics={})
+                {
+                        std::cerr<<"[makedata] "<<func<<" error: "<<message<<std::endl;
+                        for(const auto &info:diagnostics)
+                        {
+                                std::cerr<<"    "<<info.label<<": "<<info.value<<std::endl;
+                        }
+                        std::exit(EXIT_FAILURE);
+                }
+                inline void LogError(const char *func,const std::string &message,const std::initializer_list<DiagnosticInfo> &diagnostics={})
+                {
+                        std::cerr<<"[makedata] "<<func<<" warning: "<<message<<std::endl;
+                        for(const auto &info:diagnostics)
+                        {
+                                std::cerr<<"    "<<info.label<<": "<<info.value<<std::endl;
+                        }
+                }
+        }
+        inline void Srand(const ULL a=std::chrono::high_resolution_clock::now().time_since_epoch().count())
+        {
+                seed=a;
+                seed^=seed<<13;
+                seed^=seed>>7;
 		seed^=seed<<17;
 	}
 	class ToDo
@@ -47,15 +97,14 @@ namespace MD
 	}
 	
 	template<typename T>
-	inline T Random(const T f,const T e)
-	{
-		if(e<f)
-		{
-			std::cerr<<"Random Error "<<f<<" > "<<e<<std::endl;
-			exit(0);
-		}
-		return f+Random()%(e-f+1);
-	}
+        inline T Random(const T f,const T e)
+        {
+                if(e<f)
+                {
+                        detail::ReportFatal(__func__,"invalid random range",{detail::Field("lower_bound",f),detail::Field("upper_bound",e)});
+                }
+                return f+Random()%(e-f+1);
+        }
 	template<typename T>
 	inline T Random(const T a)
 	{
@@ -314,17 +363,27 @@ namespace IO
 	{
 		x.number=ReadUKInt<ULL>(x.hex);
 	}
-	inline void ReadT(char *s)
-	{
-		int len(0);
-		for(;!CanSee(read_ch)&&(~read_ch);read_ch=GetChar());
-		for(;CanSee(read_ch)&&(~read_ch);read_ch=GetChar())
-		{
-			s[len++]=read_ch;
-		}
-		s[len]=0;
-		read_ch=10;
-	}
+        inline void ReadT(char *s)
+        {
+                int len(0);
+                for(;!CanSee(read_ch)&&(~read_ch);read_ch=GetChar());
+                for(;CanSee(read_ch)&&(~read_ch);read_ch=GetChar())
+                {
+                        s[len++]=read_ch;
+                }
+                s[len]=0;
+                read_ch=10;
+        }
+        inline void ReadT(std::string &s)
+        {
+                s.clear();
+                for(;!CanSee(read_ch)&&(~read_ch);read_ch=GetChar());
+                for(;CanSee(read_ch)&&(~read_ch);read_ch=GetChar())
+                {
+                        s.push_back(read_ch);
+                }
+                read_ch=10;
+        }
 	template<class T>
 	inline void Read(T &t)
 	{
@@ -450,10 +509,17 @@ namespace IO
 			PutChar(*s++);
 		}
 	}
-	inline void WriteT(const char x)
-	{
-		PutChar(x);
-	}
+        inline void WriteT(const char x)
+        {
+                PutChar(x);
+        }
+        inline void WriteT(const std::string &s)
+        {
+                for(const char ch:s)
+                {
+                        PutChar(ch);
+                }
+        }
 	inline void WriteT(const Number<int> x)
 	{
 		WriteKInt(x.number,x.hex,x.len);
@@ -636,12 +702,12 @@ public:
 		{
 			for(auto to:out_point[i])
 			{
-				auto e=std::make_pair(i,to);
-				if(edge.find(e)!=edge.end())
-				{
-					std::cerr<<e.first<<" "<<e.second<<" Same Edge"<<std::endl;
-					return 1;
-				}
+                                auto e=std::make_pair(i,to);
+                                if(edge.find(e)!=edge.end())
+                                {
+                                        MD::detail::LogError("Graph::IsSameEdge","duplicate edge detected",{MD::detail::Field("from",e.first),MD::detail::Field("to",e.second)});
+                                        return 1;
+                                }
 				edge.insert(e);
 			}
 		}
@@ -843,11 +909,10 @@ public:
 			r=a.Size();
 		}
 		long long edge_num=1ll*nown*(r-l+1);
-		if(edge_num<add_edge)
-		{
-			std::cerr<<"Graph.Merge Error "<<edge_num<<" < "<<add_edge<<std::endl;
-			exit(0);
-		}
+                if(edge_num<add_edge)
+                {
+                        MD::detail::ReportFatal("Graph::Merge","insufficient bridge edges available",{MD::detail::Field("available_edges",edge_num),MD::detail::Field("requested_edges",add_edge),MD::detail::Field("left_bound",l),MD::detail::Field("right_bound",r)});
+                }
 		if(add_edge>edge_num/2)
 		{
 			std::vector<std::pair<int,int>>edge;
@@ -989,7 +1054,16 @@ namespace MD
 		}
 	}
 	const int TREE_KIND=6;
-	inline Graph MakeSimpleTree(const int n,const int kind,const int link=1)
+        /*
+         * 树生成策略详解：函数通过 kind 参数在七种模板之间切换，覆盖从极端稀疏到高度扁平的常见树形结构。
+         * kind=0 会为每个节点随机选择一个较小编号的父亲，模拟“随机父节点树”；kind=1 强制形成单链，
+         * kind=2 生成标准的星型中心；kind=3 依据 i>>1 的规律构造近似完全二叉树；kind=4 会先固定一个小的
+         * 中心子树再向外扩展，kind=5 改为围绕一个更大的中心簇分层附着，kind=6 则通过交替指向上一或上上一
+         * 个节点制造“折返链”。无论哪种类型，节点总是按编号递增插入，并通过 Graph::AddEdge 落地，
+         * 同时尊重 link 标志决定父子边是否成对出现。函数在 n≤2 时直接返回基础结构，确保总边数始终为 n-1，
+         * 也避免了重复边检查带来的额外成本。
+         */
+        inline Graph MakeSimpleTree(const int n,const int kind,const int link=1)
 	{
 		Graph g(n,link);
 		if(n==1)
@@ -1080,7 +1154,14 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph MixTree(const int n,const int link=1,const int div=3)
+        /*
+         * MixTree 会把目标规模拆解成若干子块并循环合并，以制造层次更丰富的树。小规模场景直接构造两棵不同
+         * 模板的简单树并立即 Merge，随后补齐剩余节点；大规模场景则先依据 div 参数估算三块主干大小，各自调用
+         * MakeSimpleTree 生成链、星、随机父节点等骨架，再依次 Merge 让主干互相缠绕。合并完成后继续按剩余
+         * 节点数量逐批生成树或小段链条插入，直到耗尽节点。整个过程伴随重复边检查以及错误上报，确保最终结构
+         * 仍然是一棵合法树，并能通过调节 div 影响分支粗细和树高。
+         */
+        inline Graph MixTree(const int n,const int link=1,const int div=3)
 	{
 		Graph g(n,link);
 		if(n==1)
@@ -1090,24 +1171,21 @@ namespace MD
 		if(n<15)
 		{
 			g=MakeSimpleTree(n/2,Random(0,TREE_KIND),link);
-			if(g.IsSameEdge())
-			{
-				std::cerr<<"MixTree Error Same Edge"<<std::endl;
-				g.ErrorWrite();
-				exit(0);
-			}
+                        if(g.IsSameEdge())
+                        {
+                                g.ErrorWrite();
+                                MD::detail::ReportFatal(__func__,"duplicate edges generated in initial tree",{MD::detail::Field("stage","initial"),MD::detail::Field("nodes",n)});
+                        }
 			Graph g1=MakeSimpleTree(n-n/2,Random(0,TREE_KIND),link);
-			if(g1.IsSameEdge())
-			{
-				std::cerr<<"MixTree Error Same Edge 2"<<std::endl;
-				exit(0);
-			}
+                        if(g1.IsSameEdge())
+                        {
+                                MD::detail::ReportFatal(__func__,"duplicate edges generated in secondary tree",{MD::detail::Field("stage","secondary"),MD::detail::Field("nodes",n)});
+                        }
 			g.Merge(g1,1,1,1);
-			if(g.IsSameEdge())
-			{
-				std::cerr<<"MixTree Error Same Edge 3"<<std::endl;
-				exit(0);
-			}
+                        if(g.IsSameEdge())
+                        {
+                                MD::detail::ReportFatal(__func__,"duplicate edges detected after merge",{MD::detail::Field("stage","merge"),MD::detail::Field("nodes",n)});
+                        }
 			return g;
 		}
 		int n1=n/Max(div,3)+Random(-5,5);
@@ -1137,7 +1215,13 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph GraphAddEdge(const Graph &g,int add_edge)
+        /*
+         * GraphAddEdge 会在保持原图结构的前提下补充额外边。函数首先遍历已有出边并写入哈希集合，必要时在
+         * 无向场景下反向登记，从而准确掌握剩余可用边的数量。若新增数量占候选集较大比例，就一次性枚举所有
+         * 可行边构成 edge_pool，随机打乱后批量取用；否则采用“随机采样 + 判重”的轻量策略，在哈希表中多次尝试
+         * 直到得到未出现过的端点组合。整个过程中持续检查目标边数是否超限，并通过诊断接口抛出详细错误信息。
+         */
+        inline Graph GraphAddEdge(const Graph &g,int add_edge)
 	{
 		if(add_edge==0)
 		{
@@ -1158,11 +1242,10 @@ namespace MD
 			}
 		}
 		edge_num-=g.Edge();
-		if(add_edge>edge_num)
-		{
-			std::cerr<<"GraphAddEdge Error "<<add_edge<<" > "<<edge_num<<std::endl;
-			exit(0);
-		}
+                if(add_edge>edge_num)
+                {
+                        MD::detail::ReportFatal(__func__,"cannot add more edges than available",{MD::detail::Field("requested_edges",add_edge),MD::detail::Field("available_edges",edge_num),MD::detail::Field("nodes",g.Size()),MD::detail::Field("directed",!g.link)});
+                }
 		if(add_edge+g.Edge()>edge_num/2)
 		{
 			std::vector<std::pair<int,int>>edge;
@@ -1207,25 +1290,31 @@ namespace MD
 		return res;
 	}
 	const int GRAPH_KIND=3;
-	inline Graph MakeSimpleGraph(const int n,const int m,const int kind,const int link=1)
+        /*
+         * MakeSimpleGraph 会在“保证连通”这一前提下生成多种风格的连通图。kind=0 直接调用 MixTree 构造一棵
+         * 随机形态的生成树，再补上 m-(n-1) 条随机边；kind=1 先围绕 n 条边闭合一个 Hamilton 环，随后继续补边；
+         * kind=2 和 kind=3 分别以链式树、星型树作为骨架，通过 GraphAddEdge 填充额外边，以模拟不同中心度的图。
+         * 函数在边数低于连通下界时立即终止并报错，同时针对环构建等特殊场景发出警告，确保生成结果既连通又
+         * 与入参约束保持一致。
+         */
+        inline Graph MakeSimpleGraph(const int n,const int m,const int kind,const int link=1)
 	{
 		Graph g(n,link);
-		if(m<n-1)
-		{
-			std::cerr<<"MakeSimpleGraph Error"<<" "<<m<<" < "<<n-1<<std::endl;
-			exit(0);
-		}
+                if(m<n-1)
+                {
+                        MD::detail::ReportFatal(__func__,"edge count is too small to keep graph connected",{MD::detail::Field("nodes",n),MD::detail::Field("requested_edges",m),MD::detail::Field("minimum_required",n-1)});
+                }
 		if(kind==0)
 		{
 			return GraphAddEdge(MixTree(n,link),m-(n-1));
 		}
 		if(kind==1)
 		{
-			if(m<n)
-			{
-				std::cerr<<"MakeSimpleGraph Kind 1 Error"<<" "<<m<<" < "<<n<<std::endl;
-				return g;
-			}
+                        if(m<n)
+                        {
+                                MD::detail::LogError("MakeSimpleGraph(kind=1)","edge count is too small to form a cycle",{MD::detail::Field("nodes",n),MD::detail::Field("requested_edges",m),MD::detail::Field("minimum_required",n)});
+                                return g;
+                        }
 			for(int i=2;i<=n;++i)
 			{
 				g.AddEdge(i-1,i);
@@ -1245,22 +1334,27 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph MixGraphConnect(const int n,const int m,const int link=1,const int div=4)
+        /*
+         * MixGraphConnect 旨在生成稠密的连通图。小规模或边数不高的情况直接复用 MixTree 构造树，再调用
+         * GraphAddEdge 补足密度；一旦规模增大，就依据 div 将节点拆成三块主簇，分别在内部构造链式、星型或随机
+         * 连通图，并在 Merge 时按 add1、add2 额外连接簇间边，形成骨架。剩余节点与边数则通过循环生成小型连通
+         * 图或树补齐，同时不断监测重复边和剩余额度。一旦边数请求与最大边数冲突，就通过诊断机制抛出详细错误，
+         * 从而保证最终图既连通又满足设定的稠密程度。
+         */
+        inline Graph MixGraphConnect(const int n,const int m,const int link=1,const int div=4)
 	{
 		Graph g(n,link);
-		if(m<n-1)
-		{
-			std::cerr<<"MixGraphConnect Error"<<" "<<m<<" < "<<n-1<<std::endl;
-			exit(0);
-		}
+                if(m<n-1)
+                {
+                        MD::detail::ReportFatal(__func__,"edge count is too small to maintain connectivity",{MD::detail::Field("nodes",n),MD::detail::Field("requested_edges",m),MD::detail::Field("minimum_required",n-1)});
+                }
 		if(n<15||m<n+50)
 		{
 			g=MixTree(n,link);
-			if(g.IsSameEdge())
-			{
-				std::cerr<<"MixGraphConnect Error Same Edge"<<std::endl;
-				exit(0);
-			}
+                        if(g.IsSameEdge())
+                        {
+                                MD::detail::ReportFatal(__func__,"duplicate edges detected while constructing dense graph",{MD::detail::Field("nodes",n),MD::detail::Field("edges",m)});
+                        }
 			return GraphAddEdge(g,m-(n-1));
 		}
 		int n1=n/Max(div,4)+Random(-5,5);
@@ -1322,7 +1416,13 @@ namespace MD
 		}
 		return g;
 	}
-	inline Graph MixGraph(const int n,const int m,const int link=1,int connect_num=-1)
+        /*
+         * MixGraph 用于生成带有多个连通块的综合性图。函数会先依据参数或随机策略确定组件数量，并按比例把节点
+         * 与边预算分配给每个块。对于每个组件，再根据规模决定是调用 MixTree 构造一棵树，还是以 MakeSimpleGraph
+         * 打底后补边，随后借助 Graph::Merge 逐一拼接成最终图。补边阶段同样委托 GraphAddEdge 执行判重与抽样，
+         * 如检测到边需求超出候选集合，立即输出诊断。最终结果可以覆盖从极稀疏的森林到包含数个高密度子图的图形。
+         */
+        inline Graph MixGraph(const int n,const int m,const int link=1,int connect_num=-1)
 	{
 		if(connect_num==-1)
 		{
@@ -1395,8 +1495,211 @@ namespace MD
 		}
 		return g;
 	}
-	// inline Graph MakeDAG(const int n,const int m)
-	// {
-
-	// }
+        /*
+         * DAG 生成流程详述：首先对 1..n 的节点做一次完全随机的拓扑顺序，并额外抽取一段尽可能长的骨干链，
+         * 直接按照拓扑顺序串连，优先保证出现一条长度不小于 n/5 的路径；若边数预算充裕，还会在该基础上继续
+         * 向外延伸，让骨干链在可行时增长到更长（极端情况下可覆盖整张图），若 m 较小也会尽量占满预算形成
+         * 一段接近 n/5 的长链。随后将拓扑序按 2~O(n/4) 个层级划分，确保每层至少保留一个节点，自第二层开始依次为每个
+         * 节点连接来自上一层或更早层的父节点，建立基本可达性；为了增加多样性，还会按层号随机追加若干额外父
+         * 节点。函数使用 Encode(u,v) 建立边哈希，在所有插入阶段实时判重并统计已用边数。当剩余候选边较少时，
+         * 一次性枚举所有合法边放入池子并打乱；否则在循环中切换“跨层选点”“随机拓扑位置”“临近层扩展”等策略
+         * 继续尝试插入，直到补足 m 条边。若过程中发现需求超出无环上限或内部计数异常，会立即通过诊断接口给出
+         * 详细的失败信息，保证最终结果既有向无环又满足边数。
+         */
+        inline Graph MakeDAG(const int n,const int m)
+        {
+                if(n<0)
+                {
+                        detail::ReportFatal(__func__,"number of nodes must be non-negative",{detail::Field("nodes",n)});
+                }
+                Graph g(n,0);
+                if(n<=1)
+                {
+                        if(m)
+                        {
+                                detail::ReportFatal(__func__,"cannot create edges when the DAG has fewer than two nodes",{detail::Field("nodes",n),detail::Field("requested_edges",m)});
+                        }
+                        return g;
+                }
+                long long max_edge=1ll*n*(n-1)/2;
+                if(m>max_edge||m<0)
+                {
+                        detail::ReportFatal(__func__,"requested edge count is outside the valid range",{detail::Field("nodes",n),detail::Field("requested_edges",m),detail::Field("valid_min",0),detail::Field("valid_max",max_edge)});
+                }
+                if(m==0)
+                {
+                        return g;
+                }
+                std::vector<int>order(n);
+                std::iota(order.begin(),order.end(),1);
+                MD::RandomShuffle(order.begin(),order.end());
+                int min_level=2;
+                int max_level=Min(n,Max(3,n/4));
+                if(max_level<min_level)
+                {
+                        max_level=min_level;
+                }
+                int level_count=Random(min_level,max_level);
+                std::vector<int>level_sizes(level_count,1);
+                int remaining=n-level_count;
+                for(int i=0;i<remaining;++i)
+                {
+                        int idx=Random(0,level_count-1);
+                        level_sizes[idx]++;
+                }
+                std::vector<int>level_node_begin(level_count);
+                std::vector<int>level_node_end(level_count);
+                int cursor=0;
+                for(int lvl=0;lvl<level_count;++lvl)
+                {
+                        level_node_begin[lvl]=cursor;
+                        for(int j=0;j<level_sizes[lvl];++j)
+                        {
+                                ++cursor;
+                        }
+                        level_node_end[lvl]=cursor-1;
+                }
+                auto Encode=[&](int u,int v)->long long
+                {
+                        return 1ll*u*(n+1)+v;
+                };
+                std::unordered_set<long long>used;
+                int added=0;
+                auto add_edge_if_new=[&](int u_idx,int v_idx)->bool
+                {
+                        int u=order[u_idx];
+                        int v=order[v_idx];
+                        long long key=Encode(u,v);
+                        if(!used.insert(key).second)
+                        {
+                                return false;
+                        }
+                        g.AddEdge(u,v);
+                        ++added;
+                        return true;
+                };
+                int approx_chain_nodes=std::max(2,std::min(n,(n+4)/5+1));
+                int max_chain_nodes=std::max(2,std::min(n,m+1));
+                int guaranteed_chain_nodes=std::min(max_chain_nodes,approx_chain_nodes);
+                int desired_chain_length=max_chain_nodes;
+                for(int i=0;i+1<guaranteed_chain_nodes&&added<m;++i)
+                {
+                        if(add_edge_if_new(i,i+1))
+                        {
+                                // 骨干链前缀保证包含不少于 ceil(n/5) 条边（若预算允许）。
+                        }
+                }
+                for(int i=std::max(1,guaranteed_chain_nodes)-1;i+1<desired_chain_length&&added<m;++i)
+                {
+                        if(add_edge_if_new(i,i+1))
+                        {
+                                // 骨干链直接沿拓扑顺序连接，保证 DAG 至少包含一条较长路径。
+                        }
+                }
+                for(int lvl=1;lvl<level_count&&added<m;++lvl)
+                {
+                        int begin_prev=level_node_begin[lvl-1];
+                        int end_prev=level_node_end[lvl-1];
+                        for(int idx=level_node_begin[lvl];idx<=level_node_end[lvl]&&added<m;++idx)
+                        {
+                                int parent_idx=Random(begin_prev,end_prev);
+                                add_edge_if_new(parent_idx,idx);
+                                int extra_parent=Random(0,Min(3,lvl));
+                                for(int t=0;t<extra_parent&&added<m;++t)
+                                {
+                                        int up_lvl=Random(0,lvl-1);
+                                        int up_begin=level_node_begin[up_lvl];
+                                        int up_end=level_node_end[up_lvl];
+                                        int candidate_idx=Random(up_begin,up_end);
+                                        add_edge_if_new(candidate_idx,idx);
+                                }
+                        }
+                }
+                if(added>m)
+                {
+                        detail::ReportFatal(__func__,"internal error: DAG builder overshot edge budget",{detail::Field("nodes",n),detail::Field("requested_edges",m),detail::Field("constructed_edges",added)});
+                }
+                long long need=m-added;
+                if(need<=0)
+                {
+                        return g;
+                }
+                long long remaining_candidates=max_edge-static_cast<long long>(used.size());
+                if(need>remaining_candidates)
+                {
+                        detail::ReportFatal(__func__,"internal error: insufficient candidate edges remaining",{detail::Field("nodes",n),detail::Field("requested_edges",m),detail::Field("still_needed",need),detail::Field("candidates_left",remaining_candidates)});
+                }
+                if(need*2>remaining_candidates)
+                {
+                        std::vector<std::pair<int,int>>edge_pool;
+                        edge_pool.reserve(static_cast<size_t>(remaining_candidates));
+                        for(int i=0;i<n;++i)
+                        {
+                                for(int j=i+1;j<n;++j)
+                                {
+                                        int u=order[i];
+                                        int v=order[j];
+                                        long long key=Encode(u,v);
+                                        if(used.find(key)==used.end())
+                                        {
+                                                edge_pool.emplace_back(u,v);
+                                        }
+                                }
+                        }
+                        if(edge_pool.size()<static_cast<size_t>(need))
+                        {
+                                detail::ReportFatal(__func__,"internal edge pool exhausted",{detail::Field("remaining_pool",edge_pool.size()),detail::Field("still_needed",need),detail::Field("nodes",n),detail::Field("requested_edges",m)});
+                        }
+                        MD::RandomShuffle(edge_pool.begin(),edge_pool.end());
+                        for(long long i=0;i<need;++i)
+                        {
+                                const auto &e=edge_pool[i];
+                                used.insert(Encode(e.first,e.second));
+                                g.AddEdge(e.first,e.second);
+                        }
+                        return g;
+                }
+                while(need>0)
+                {
+                        int strategy=Random(0,3);
+                        int u_idx=0;
+                        int v_idx=0;
+                        if(strategy==0)
+                        {
+                                int lvl=Random(0,level_count-2);
+                                int next_lvl=Random(lvl+1,level_count-1);
+                                u_idx=Random(level_node_begin[lvl],level_node_end[lvl]);
+                                v_idx=Random(level_node_begin[next_lvl],level_node_end[next_lvl]);
+                        }
+                        else if(strategy==1)
+                        {
+                                int v_pos=Random(1,n-1);
+                                int u_pos=Random(0,v_pos-1);
+                                u_idx=u_pos;
+                                v_idx=v_pos;
+                        }
+                        else
+                        {
+                                int lvl=Random(1,level_count-1);
+                                int prev_lvl=Random(0,lvl-1);
+                                int v_pos=Random(level_node_begin[lvl],level_node_end[lvl]);
+                                int u_pos=Random(level_node_begin[prev_lvl],level_node_end[prev_lvl]);
+                                if(u_pos>v_pos)
+                                {
+                                        std::swap(u_pos,v_pos);
+                                }
+                                u_idx=u_pos;
+                                v_idx=v_pos;
+                        }
+                        if(u_idx>=v_idx)
+                        {
+                                continue;
+                        }
+                        if(add_edge_if_new(u_idx,v_idx))
+                        {
+                                --need;
+                        }
+                }
+                return g;
+        }
 }
