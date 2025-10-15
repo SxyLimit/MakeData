@@ -1,225 +1,135 @@
 # makedata.h
 
-一个用于生成数据的 C++ 库。
-
-## 全局函数
-
-### Max(a,b)
-
-返回 $a,b$ 中较大的值，如果有大于两个参数也可以通过空格隔开查询，如 `Max(a,b,c)`。
-
-### Min(a,b)
-
-返回 $a,b$ 中较小的值，如果有大于两个参数也可以通过空格隔开查询，如 `Max(a,b,c)`。
-
-### Swap(a,b)
-
-交换 $a,b$ 的值。
-
-### UnorderedPair(a,b)
-
-返回一个 `std::pair<int,int>` 表示**无序对** $(a,b)$。
-
-### EdgePair(a,b,link)
-
-返回一个 `std::pair<int,int>` 表示一条边 $(a,b)$，若 $link=1$ 则返回无序对（无向图），否则返回有序对（有向图）。 
-
-## namespace IO
-
-### Write(a)
-
-输出 $a$ 的内容，如果要输出多种不同类型的内容可以通过空格隔开如 `Write(123," 123");`。
-
-### Writeln()
-
-输出回车。
-
-### Writeln(a)
-
-同 `Write()` 函数，但是会在输出完其中内容后输出一个回车。
-
-### WriteArray(arr,n,ch=' ')
-
-输出 $arr$ 的第 $1\sim n$ 项，相邻之间以 $ch$ 隔开，输出最后一个后输出一个回车。
-
-### WriteArrayByFunction(n,MakeValue,ch=' ')
-
-输出 $n$ 个以 $ch$ 隔开的，通过 $MakeValue$ 函数生成，输出最后一个后输出一个回车。
-
-### Read(s)
-
-读取一个不包含空白字符的字符串到 `std::string` 中。
-
-### Write(str)
-
-输出一个 `std::string`。
-
-## namespace MD
-
-### 错误诊断
-
-当检测到非法参数或无法继续生成数据时，库会输出带有上下文信息的报错，并终止程序。例如在生成 DAG 或随机数时，会展示非法参数的名称及其取值，帮助快速定位问题。
-
-### Srand()
-
-设置随机数种子。
-
-引用库时后，运行程序时会默认以 `std::chrono::high_resolution_clock::now().time_since_epoch().count()` 作为种子。
-
-### Random()
-
-返回一个 $[0,2^{64})$ 范围内的随机数。
-
-### RandomShuffle(begin,end)
-
-同 `std::random_shuffle` 但是使用库中的随机数。
-
-### Random(l,r)
-
-返回 $[l,r]$ 范围内的随机数（$l\leq r$ 且为同类型整数）。
-
-### Random(a)
-
-返回 $[0,a)$ 范围内的随机数。
-
-### RandomChar(s[],len=-1)
-
-若 $len$ 为 $-1$ 则会在 $s$ 中随机一个字符返回。
-
-否则会在 $s$ 的 $[0,len)$ 中随机一个字符返回。
-
-### RandomPermutation(arr,n)
-
-在 $arr$ 的 $1\sim n$ 中生成一个 $1\sim n$ 的排列。
-
-### RandomSameElement(arr,n,round=-1)
-
-当 $round=-1$ 时取 $round=\max\{\lfloor\frac{n}{10}\rfloor,1\}$
-
-在 $arr$ 中随机 $round$ 次将其中一个赋值为另一个。
-
-### Graph
-
-表示图的类。
-
-下标从 $1$ 开始。
-
-包含图中边从信息和图的类型 $link$（若为 $1$ 则为无向图，否则为有向图）。
-
-通过 $\text{Graph(n,link)}$ 初始化。
-
-#### Size()
-
-返回图中点的个数。
-
-#### Edge()
-
-返回图中边的个数。
-
-#### Clean()
-
-清空图，需要重新初始化。
-
-#### 遍历
-
-对于一个 $Graph$ 类型的变量 $g$，可以通过 `FOR(g,i)` 枚举 $i$ 的出边，会存储在 $to$ 变量中。
-
-#### AddEdge(u,v)
-
-添加一条 $(u,v)$ 边，若为无向图，则也会添加反向边。
-
-#### ReShuffle(root=0)
-
-打乱图中的点的编号，若 $root\not=0$，则 $root$ 点的编号不会被打乱。
-
-#### Write()
-
-输出图，共 $\text{Edge()}$ 行，每行两个由空格隔开的整数，表示一条边。
-
-#### Write(F())
-
-输出图，共 $\text{Edge()}$ 行，每行三个由空格隔开的整数，表示一条边和由 $\text{F()}$ 生成的边权。
-
-#### Merge(g,add_edge=0,l=-1,r=-1)
-
-将该图与 $g$ 图合并，会将 $g$ 图中的点的编号加上当前图的点的个数。
-
-在合并后会在两个子图中选择 $add\_edge$ 条新的边连接两个图。
-
-其中在第二个图中选择的点的编号在 $[l,r]$ 范围内。若为 $-1$ 则设置为默认值 $l=1$ 和 $r=g.Size()$。
-
-### MakeSimpleTree(n,kind,link)
-
-生成一个 $\text{Graph(n,link)}$ 的树。
-
-生成的树都比较特殊，更具 $kind$ 分类为（其中若 $link=0$，树为有根树，连边均从编号较小的点连向编号较大的点）：
-
-0. 每个大于 $1$ 的节点会选择一个编号小于自己的点连边；
-1. 每个大于 $1$ 的节点会选择一个编号为自己减一的点连边；（为一条长度为 $n$ 的链）
-2. 每个大于 $1$ 的节点会选择 $1$ 号点连边；（为包含 $n-1$ 个叶节点的菊花树）
-3. 每个大于 $1$ 的节点会选择自己编号除以二向下取整的编号的点连边；（完全二叉树）
-4. 会选择 $[3,10]$ 个点与 $1$ 连边，剩下的点与这几个点连边；
-5. 会选择 $[\lfloor\frac{n}{3}\rfloor,2\lfloor\frac{n}{3}\rfloor]$ 个点与 $1$ 连边，剩下的点与这几个点连边。
-
-### MixTree(n,link,div=3)
-
-生成一个 $\text{Graph(n,link)}$ 的树。
-
-通过 $\text{MakeSimpleTree()}$ 函数生成的特殊的树通过拼接生成一个较大的树。
-
-当 $n$ 较大时（阈值为 $15$），会先构造大小约为 $\frac{n}{div}$ 大小的链（$kind$ 为 $1$）和菊花树（$kind$ 为 $2$）树合并。剩余节点生成若干较小的树（随机选择 $kind$）继续合并。
-
-### GraphAddEdge(g,add_edge)
-
-在图 $g$ 中添加 $add\_edge$ 条边，保证与原图无重边和自环。
-
-该函数会判断图是否稠密，通过不同方式加边。
-
-### MakeSimpleGraph(n,m,kind,link)
-
-生成一个 $\text{Graph(n,link)}$ 且包含 $m$ 条边的图。
-
-需要注意必须满足 $m\geq n-1$。
-
-生成的图都比较特殊，更具 $kind$ 分类为：
-
-0. 通过 $\text{MixTree(n,link)}$ 生成一颗 $n$ 个节点的树，并通过 $\text{GraphAddEdge()}$ 添加 $m-n+1$ 条边；
-1. 这个 $kind$ 必须满足 $m\geq n$，会先生成一个 $n$ 个节点的环，再添加 $m-n$ 条边；
-2. 生成链，并添加 $m-n+1$ 条边；
-3. 生成菊花树，并添加 $m-n+1$ 条边。
-
-### MixGraphConnect(n,m,link,div=4)
-
-通过 $\text{MakeSimpleGraph()}$ 函数生成一个连通图。
-
-### MixGraph(n,m,link,connect_num=-1)
-
-通过 $\text{MixGraphConnect()}$ 尝试生成 $connect\_num$（若为 $-1$ 则会在一个范围内随机）个连通子图构成的图。
-
-如果剩余的边过多可能最后连通块个数会小于 $connect\_num$。
-
-### MakeDAG(n,m)
-
-生成一个包含 $n$ 个点、$m$ 条边的有向无环图。内部会先随机打乱点的拓扑顺序，并在可行时抽取一段不少于 $\lceil n/5 \rceil$ 条边的骨干链，优先保证生成一条“接近 $n/5$” 的长路径；如果预算仍有富余，则继续沿拓扑序延伸骨干链，极端情况下甚至能覆盖全部节点。随后会按随机层数（不少于两层）划分层级，保证每一层的节点都至少拥有一个来自更前层的入边。最后按多种策略（跨层、相邻节点、随机跨度）补充剩余的边，使得生成的 DAG 既保持无环，也具备更丰富的结构。
-
-## define
-
-## generater.cpp
-
-给出了默认使用的 `generator.cpp`，通过 $WRITET$ 设置在一组数据中是否有多测，通过 $T$ 设置多测组数（若 $WRITET$ 设置为 $0$，则应该将 $T$ 设置为 $1$）。
-
-在 $Make()$ 函数中可以添加生成一组数据的代码，传入的参数 $testid$ 和 $dataid$ 分别表示当前生数据的编号（对应 $T$）以及数据点的编号（在下方 bat 中生成的文件的编号）。
-
-## bat
-
-在文件夹中需要有 `std.cpp` 和 `generator.cpp`。
-
-### compile.bat
-
-编译 `std.cpp` 和 `generator.cpp`。
-
-### make.bat
-
-输入 $left$ 和 $right$，会通过 `generator.exe` 生成 `i.in` 并使用 `std.exe` 获得 `i.out`，其中 $i\in[left,right]$。
-
-生成的数据会保存到 `/data` 文件夹中（不存在会尝试新建该文件夹），同时会复制 `generator.cpp` 到文件夹中的 `generator(left-right).cpp` 文件。
+一个面向竞赛出题的数据生成头文件，内含随机数、输入输出、图结构等常用工具。本文档按模块列出主要接口，帮助快速查找可用函数。
+
+## 快速上手
+- 直接包含 `#include "makedata.h"`（文件位于 `include/` 目录）。
+- 工具函数分布在全局命名空间、`MD` 与 `IO` 命名空间中。
+- 程序启动时会自动调用 `MD::Srand()`，种子来源于 `high_resolution_clock`；如需复现，请在 `main` 中手动设置种子。
+
+## 全局辅助函数
+| 接口 | 说明 |
+| --- | --- |
+| `template<class... T> auto Max(T... values)` | 返回参数中的最大值。 |
+| `template<class... T> auto Min(T... values)` | 返回参数中的最小值。 |
+| `template<class T> void Swap(T &a, T &b)` | 交换两个变量。 |
+| `template<class T> T Abs(T x)` | 绝对值。 |
+| `std::pair<int,int> UnorderedPair(int a, int b)` | 构造无序对 `(min,max)`。 |
+| `std::pair<int,int> EdgePair(int u, int v, bool link=1)` | 根据 `link`（1 表无向）生成边端点顺序。 |
+| `long long EdgeNumber(int n, bool link)` | 返回无向/有向图最大边数。 |
+| `long long EdgeNumber(const Graph &g)` | 同上，接受图对象。 |
+
+## 命名空间 `IO`
+- 可见字符与浮点精度由全局变量控制：`IO::spacebar_can_see`（是否读入空格）、`IO::double_len`（`double` 输出位数）。
+
+| 接口 | 说明 |
+| --- | --- |
+| `template<class... Args> void Read(Args&... args)` | 读取多个变量，支持整型、浮点、字符、字符串与 `IO::Number`。 |
+| `template<class... Args> void Write(const Args&... args)` | 逐个输出参数，参数之间不自动添加空格。 |
+| `template<class... Args> void Writeln(const Args&... args)` | 输出参数并在末尾换行。 |
+| `void Writeln()` | 仅输出换行。 |
+| `template<class... Args> [[noreturn]] void WriteExit(const Args&... args)` | 输出后立即结束程序。 |
+| `template<class T> void WriteArray(const T *arr, int n, char sep=' ')` | 输出 `arr[1..n]`，元素以 `sep` 分隔，末尾换行。 |
+| `template<class F> void WriteArrayByFunction(int n, F MakeValue, char sep=' ')` | 调用 `MakeValue()` 生成并输出 `n` 个元素。 |
+
+## 命名空间 `MD`
+### 随机数与辅助工具
+| 接口 | 说明 |
+| --- | --- |
+| `void Srand(unsigned long long seed = ...)` | 设置随机种子。 |
+| `unsigned long long Random()` | 返回 `uint64_t` 随机值。 |
+| `template<class T> T Random(T l, T r)` | 均匀返回闭区间 `[l,r]` 内整数，`l<=r`。非法区间会触发报错。 |
+| `template<class T> T Random(T n)` | 返回 `[0,n)` 内随机整数。 |
+| `char RandomChar(const char s[], int len=-1)` | 从字符数组中随机取字符。 |
+| `template<class It> void RandomShuffle(It first, It last)` | Fisher–Yates 洗牌。 |
+| `template<class T> void MakeRange(T &l, T &r, T L, T R)` | 在 `[L,R]` 内生成随机区间，可能退化为点。 |
+| `template<int L,int R> struct RandomC` / `template<long long L,long long R> struct RandomLLC` | 仿函数，调用即返回固定区间随机数。 |
+| `template<class F> void GenerateArray(int *arr, int n, F MakeValue)` | 通过回调生成 `arr[1..n]`。 |
+
+### 诊断信息
+- `MD::detail::ReportFatal(func, message, diagnostics)`：输出上下文并退出程序，用于参数非法等严重错误。
+- `MD::detail::LogError(func, message, diagnostics)`：输出警告但不中断。
+
+### 数论工具（节选）
+| 接口 | 说明 |
+| --- | --- |
+| `bool MD::MillerRabin::IsPrime(long long x)` | Miller–Rabin 素性测试。 |
+| `long long MD::MillerRabin::Pow(long long a,long long b,long long mod)` | 模幂运算。 |
+| `std::vector<int> MD::Prime::GetPrime(int n)` | 线性筛求不超过 `n` 的质数。 |
+| `long long MD::Prime::GetPhi(long long n)` | 欧拉函数。 |
+| `long long MD::Prime::GetMu(long long n)` | 莫比乌斯函数。 |
+
+## `Graph` 类
+```cpp
+Graph::Graph();
+Graph::Graph(int n, bool link);
+```
+- `link = 1` 表示无向图；`0` 表示有向图。
+- 顶点编号从 `1` 开始。
+
+| 成员函数 | 说明 |
+| --- | --- |
+| `int Size() const` | 返回点数。 |
+| `int Edge() const` | 返回边数（无向图按 1 条计）。 |
+| `bool IsSameEdge() const` | 检测是否存在重边。 |
+| `void AddEdge(int u, int v)` | 添加一条边；无向图自动补反向边。 |
+| `void Clean()` | 清空所有点和边。 |
+| `void ReShuffer(int keep_root = 0)` | 随机重排点编号，`keep_root` 保留指定编号。 |
+| `void Write()` | 随机顺序输出每条边。 |
+| `template<class F> void Write(F MakeValue)` | 输出边并附加 `MakeValue()` 生成的权值。 |
+| `void Merge(const Graph &other, int add_edge=0, int l=-1, int r=-1)` | 合并图并可额外连 `add_edge` 条跨图边，目标范围 `[l,r]`（默认整个子图）。 |
+| `void ErrorWrite()` | 将图结构打印到标准错误，便于调试。 |
+
+## 图与树生成器
+| 接口 | 说明 |
+| --- | --- |
+| `Graph MakeSimpleTree(int n, int kind, bool link=1)` | 构造 `n` 节点的特定形态树。`kind` 详见下表。 |
+| `Graph MixTree(int n, bool link=1, int div=3)` | 通过多种模板合成大规模树。`div` 控制主干分块大小。 |
+| `Graph GraphAddEdge(const Graph &g, int add_edge)` | 基于 `g` 返回新增 `add_edge` 条不重复边后的新图。 |
+| `Graph MakeSimpleGraph(int n, int m, int kind, bool link=1)` | 在保持连通的前提下构造 `m` 条边。`kind` 详见下表。 |
+| `Graph MixGraphConnect(int n, int m, bool link=1, int div=4)` | 生成连通图。 |
+| `Graph MixGraph(int n, int m, bool link=1, int connect_num=-1)` | 生成包含若干连通块的图。 |
+| `Graph MakeDAG(int n, int m)` | 构造具有随机拓扑层次的有向无环图。 |
+
+### `MakeSimpleTree` 的 `kind` 类型
+
+常量 `TREE_KIND = 6`，意味着合法取值为 `0` 到 `6`。不同取值对应的树骨架如下表所示：
+
+| `kind` | 结构说明 |
+| --- | --- |
+| `0` | **随机父节点树**：对每个 `i (2..n)` 随机选取小于 `i` 的父节点。 |
+| `1` | **单链**：边始终连接 `i-1 → i`，形成一条长链。 |
+| `2` | **星型**：所有节点直接连接到根 `1`。 |
+| `3` | **近似完全二叉树**：父节点取 `i >> 1`。 |
+| `4` | **小核心扩展**：先随机确定 2~10 个节点连成星型，再让其余节点随机挂到该核心的任意节点。 |
+| `5` | **大核心扩展**：核心规模约为 `n/3`~`2n/3`，其余节点随机挂接到核心，生成更“扁平”的树。 |
+| `6` | **折返链**：节点默认连向前一个节点，但奇数编号会回连到 `i-2`，制造锯齿状长链。 |
+
+### `MakeSimpleGraph` 的 `kind` 类型
+
+常量 `GRAPH_KIND = 3`，合法取值为 `0` 到 `3`：
+
+| `kind` | 骨架 | 额外处理 |
+| --- | --- | --- |
+| `0` | 调用 `MixTree` 生成随机树。 | 再使用 `GraphAddEdge` 补齐 `m-(n-1)` 条随机边。 |
+| `1` | 构造 Hamilton 环：`1-2-...-n-1`。 | 环内已有 `n` 条边，剩余 `m-n` 条用 `GraphAddEdge` 补足。若 `m<n` 会输出警告并返回空图。 |
+| `2` | 以 `kind=1` 的 `MakeSimpleTree` 单链为生成树。 | 对链调用 `GraphAddEdge` 补齐边，适合线性主干的连通图。 |
+| `3` | 以 `kind=2` 的 `MakeSimpleTree` 星型为生成树。 | 同样通过 `GraphAddEdge` 加边，模拟高度中心化的图。 |
+
+### 其他生成器参数提示
+
+- `MixTree(n, link, div)`：`div` 决定初始主干拆分份数，数值越大越倾向生成多分支的矮树。
+- `MixGraphConnect(n, m, link, div)`：当 `n≥15` 且 `m` 较大时，会把节点划分成三块主簇，并分别生成链、星型、随机图骨架；`div` 控制各簇规模。
+- `MixGraph(n, m, link, connect_num)`：`connect_num` 设为 `-1` 时将随机决定连通块数量，并自动分配节点与边预算。
+
+## 默认生成器 `generator.cpp`
+- 提供 `Make(int testid, int dataid)` 入口，自行填充生成逻辑。
+- 宏 `WRITET` 控制是否多组数据；`T` 为测组数量，若 `WRITET == 0` 则应设为 `1`。
+
+## Bat 脚本
+| 文件 | 作用 |
+| --- | --- |
+| `compile.bat` | 编译 `std.cpp` 与 `generator.cpp`。 |
+| `make.bat` | 输入区间 `[left,right]`，批量调用 `generator.exe` 与 `std.exe` 生成 `i.in/.out`，结果存于 `data/` 目录，并备份使用的 `generator.cpp`。
+
+以上列表涵盖库内常用接口；更多宏定义与实现细节请查阅 `include/makedata.h`。
